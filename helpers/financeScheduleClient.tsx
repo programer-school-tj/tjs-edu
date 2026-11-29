@@ -1,9 +1,10 @@
 import superjson from "superjson";
 import { enqueueOutbox, flushOutbox, listOutbox } from "./offlineOutbox";
 import { cacheFormDocument, readCachedFormDocument } from "./formDocumentCache";
+import { loadWithOfflineCache } from "./offlineListCache";
 type QuotaResult = { operationCount: number; plan: "free" | "pro" };
 async function call<T>(url:string,body?:unknown):Promise<T>{const r=await fetch(url,{credentials:"include",...(body?{method:"POST",headers:{"Content-Type":"application/json"},body:superjson.stringify(body)}:{})});const d=superjson.parse<any>(await r.text());if(!r.ok)throw new Error(d.message||"Амалиёт иҷро нашуд.");return d as T;}
-export const getTariffs=async(institutionId:string)=>(await call<{tariffs:any[]}>(`/_api/tariffs/list?institutionId=${encodeURIComponent(institutionId)}`)).tariffs||[];
+export const getTariffs=async(institutionId:string,userId?:number)=>loadWithOfflineCache(userId,`tariffs:${institutionId}`,async()=>(await call<{tariffs:any[]}>(`/_api/tariffs/list?institutionId=${encodeURIComponent(institutionId)}`)).tariffs||[]);
 type FinanceMutationKind = "tariffs" | "payroll" | "timetable";
 const financeMutationScope = (kind: FinanceMutationKind, userId: number) => `${kind}.create:${userId}`;
 const financeMutationUrl: Record<FinanceMutationKind, string> = { tariffs: "/_api/tariffs/create", payroll: "/_api/payroll/create", timetable: "/_api/timetable/create" };
@@ -45,9 +46,9 @@ async function createFinanceRecord<T extends QuotaResult>(kind: FinanceMutationK
 }
 export const addTariff=(x:any,userId:number)=>createFinanceRecord<QuotaResult & {tariff:any}>("tariffs",x,userId);
 export const adjustTariffs=(x:{institutionId:string;academicYear:string;effectiveFrom:string;adjustmentPercent:number;positionTitle?:string;staffId?:string;sourceTitle:string;sourceReference?:string;notes?:string})=>call<QuotaResult & {changed:any[];changedCount:number}>("/_api/tariffs/adjust",x);
-export const getPayroll=async(institutionId:string,month:string)=>(await call<{entries:any[]}>(`/_api/payroll/list?institutionId=${encodeURIComponent(institutionId)}&month=${month}`)).entries||[];
+export const getPayroll=async(institutionId:string,month:string,userId?:number)=>loadWithOfflineCache(userId,`payroll:${institutionId}:${month}`,async()=>(await call<{entries:any[]}>(`/_api/payroll/list?institutionId=${encodeURIComponent(institutionId)}&month=${month}`)).entries||[]);
 export const addPayroll=(x:any,userId:number)=>createFinanceRecord<QuotaResult & {entry:any}>("payroll",x,userId);
-export const getTimetable=async(institutionId:string,academicYear:string)=>(await call<{entries:any[]}>(`/_api/timetable/list?institutionId=${encodeURIComponent(institutionId)}&academicYear=${academicYear}`)).entries||[];
+export const getTimetable=async(institutionId:string,academicYear:string,userId?:number)=>loadWithOfflineCache(userId,`timetable:${institutionId}:${academicYear}`,async()=>(await call<{entries:any[]}>(`/_api/timetable/list?institutionId=${encodeURIComponent(institutionId)}&academicYear=${academicYear}`)).entries||[]);
 export const addTimetable=(x:any,userId:number)=>createFinanceRecord<QuotaResult & {entry:any}>("timetable",x,userId);
 export type FormDocumentType = "tariffing" | "payroll" | "timetable";
 type FormDocumentInput = {institutionId:string;documentType:FormDocumentType;academicYear:string;periodKey?:string;templateVersion?:string;cells:Record<string,string>};

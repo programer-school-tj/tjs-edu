@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Ensure each institution has one saved workbook per type, academic year and period.
 -- Keep the most recently updated document if legacy duplicates already exist.
 WITH ranked_documents AS (
@@ -21,3 +23,5 @@ CREATE UNIQUE INDEX IF NOT EXISTS institution_form_documents_unique_scope_idx
     academic_year,
     period_key
   );
+
+COMMIT;

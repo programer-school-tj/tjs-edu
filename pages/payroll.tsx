@@ -41,14 +41,15 @@ export default function PayrollPage() {
 
 
   useEffect(() => {
-    void getInstitutions(userId ?? undefined).then((items) => {
+    if (userId === null) return;
+    void getInstitutions(userId).then((items) => {
       const approved = items.filter((item: any) => item.status === "approved");
       setSchools(approved);
       if (approved[0]) setSchool(approved[0].id);
     }).catch((error) => setErr(error.message));
-  }, []);
+  }, [userId]);
   useEffect(() => {
-    if (!school) return;
+    if (!school || userId === null) return;
     setF({ staffId: "", tariffId: "", baseAmount: "", workRate: "1", weeklyHours: "0", workingDays: "0", classHeadAllowance: "0", notebookCheckingAllowance: "0", methodicalAssociationHeadAllowance: "0", otherAllowances: "0", incomeTaxDeduction: "0", partyDuesDeduction: "0", tradeUnionDuesDeduction: "0", newspaperDeduction: "0", otherDeductions: "0", notes: "" });
     void Promise.all([getStaff(school, userId ?? undefined), getTariffs(school, userId ?? undefined)]).then(([staffRows, tariffRows]) => {
       const activeStaff = staffRows.filter((item: any) => item.isActive);
@@ -56,8 +57,8 @@ export default function PayrollPage() {
       setTariffs(tariffRows);
       if (activeStaff[0]) setF((value) => ({ ...value, staffId: activeStaff[0].id }));
     }).catch((error) => setErr(error.message));
-  }, [school]);
-  useEffect(() => { if (school) void getPayroll(school, month, userId ?? undefined).then(setRows).catch((error) => setErr(error.message)); }, [school, month]);
+  }, [school, userId]);
+  useEffect(() => { if (school && userId !== null) void getPayroll(school, month, userId).then(setRows).catch((error) => setErr(error.message)); }, [school, month, userId]);
 
   const set = (key: string, value: string) => setF((current) => ({ ...current, [key]: value }));
   const selectedStaff = staff.find((item) => item.id === f.staffId);

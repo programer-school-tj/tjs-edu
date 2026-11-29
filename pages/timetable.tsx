@@ -49,7 +49,7 @@ export default function TimetablePage() {
   const [f, setF] = useState({ classId: "", staffId: "", subject: "", weekday: "1", lessonNumber: "1", room: "" });
 
   useEffect(() => {
-    const sync = () => { if (userId !== null) { void Promise.all([syncTimetableSettingsOutbox(userId), syncFinanceMutationOutbox(userId, "timetable")]).then((results) => { const failed = results[1].permanentFailures[0]; if (failed) setErr(failed.lastError || "Сабти офлайн рад карда шуд."); else if (school) void getTimetable(school, year).then(setRows).catch(() => undefined); }).catch(() => undefined); } };
+    const sync = () => { if (userId !== null) { void Promise.all([syncTimetableSettingsOutbox(userId), syncFinanceMutationOutbox(userId, "timetable")]).then((results) => { const failed = results[1].permanentFailures[0]; if (failed) setErr(failed.lastError || "Сабти офлайн рад карда шуд."); else if (school) void getTimetable(school, year, userId ?? undefined).then(setRows).catch(() => undefined); }).catch(() => undefined); } };
     sync();
     window.addEventListener("online", sync);
     return () => window.removeEventListener("online", sync);
@@ -76,7 +76,7 @@ export default function TimetablePage() {
   }, [school]);
 
   useEffect(() => {
-    if (school) void Promise.all([getTimetable(school, year), getTeachingLoads(school, year), getStaffAvailability(school, year), getTimetableSettings(school, year)]).then(([entries, allocations, availability, settings]) => { setRows(entries); setLoads(allocations); setAvailabilitySlots(availability); setTimetableSettings(settings); }).catch((error) => setErr(error.message));
+    if (school) void Promise.all([getTimetable(school, year, userId ?? undefined), getTeachingLoads(school, year), getStaffAvailability(school, year), getTimetableSettings(school, year)]).then(([entries, allocations, availability, settings]) => { setRows(entries); setLoads(allocations); setAvailabilitySlots(availability); setTimetableSettings(settings); }).catch((error) => setErr(error.message));
   }, [school, year]);
 
   const selectedTeacher = staff.find((item) => item.id === f.staffId);
@@ -144,7 +144,7 @@ export default function TimetablePage() {
     } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorRemove")); }
     finally { setAvailabilityBusy(false); }
   };
-  const generate = async () => { setLoadBusy(true); setErr(""); try { const result = await generateTimetable({ institutionId: school, academicYear: year }); setRows(await getTimetable(school, year)); window.alert(t("timetable.generated").replace("{count}", String(result.created))); } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorGenerate")); } finally { setLoadBusy(false); } };
+  const generate = async () => { setLoadBusy(true); setErr(""); try { const result = await generateTimetable({ institutionId: school, academicYear: year }); setRows(await getTimetable(school, year, userId ?? undefined)); window.alert(t("timetable.generated").replace("{count}", String(result.created))); } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorGenerate")); } finally { setLoadBusy(false); } };
 
   const downloadImportTemplate = async () => {
     const workbook = new ExcelJS.Workbook();
@@ -222,7 +222,7 @@ export default function TimetablePage() {
       }
       if (!rowsToImport.length) throw new Error("Дар файл ягон сатри пуршуда ёфт нашуд.");
       const result = await importTimetableRows({ institutionId: school, academicYear: year, rows: rowsToImport });
-      setRows(await getTimetable(school, year));
+      setRows(await getTimetable(school, year, userId ?? undefined));
       setImportStatus(t("timetable.importSuccess").replace("{count}", String(result.imported)));
     } catch (error) {
       setErr(error instanceof Error ? error.message : t("timetable.errorImport"));
@@ -242,7 +242,7 @@ export default function TimetablePage() {
       if (result.queued) { setErr("Сабти дарс дар дастгоҳ нигоҳ дошта шуд. Пас аз барқарор шудани интернет худкор ҳамоҳанг мешавад."); }
       else {
         if (result.plan === "free" && result.operationCount >= 4) setQuotaNotice(result.operationCount >= 5 ? "limit" : "warning");
-        setRows(await getTimetable(school, year));
+        setRows(await getTimetable(school, year, userId ?? undefined));
       }
     } catch (error) {
       if (error instanceof Error && error.message.includes("Ҳадди 5 амалиёти ройгони")) setQuotaNotice("limit");

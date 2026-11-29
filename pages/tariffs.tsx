@@ -38,13 +38,14 @@ export default function TariffsPage() {
 
 
   useEffect(() => {
-    void getInstitutions(userId ?? undefined).then((items) => {
+    if (userId === null) return;
+    void getInstitutions(userId).then((items) => {
       const approved = items.filter((item: any) => item.status === "approved");
       setSchools(approved);
       if (approved[0]) setSchool(approved[0].id);
     }).catch((error) => setErr(error.message));
-  }, []);
-  useEffect(() => { if (school) { setF({ staffId: "", positionTitle: "Омӯзгор", educationLevel: "Маълумоти олӣ", qualificationCategory: "Бе категория", weeklyHours: "18", monthlyBase: "", effectiveFrom: "2026-09-01", effectiveTo: "", academicYear: "2026-2027", sourceTitle: "", sourceReference: "", notes: "" }); setErr(""); void Promise.all([getTariffs(school, userId ?? undefined), getStaff(school, userId ?? undefined)]).then(([tariffRows, staffRows]) => { setRows(tariffRows); setStaff(staffRows.filter((item: any) => item.isActive)); }).catch((error) => setErr(error.message)); } }, [school]);
+  }, [userId]);
+  useEffect(() => { if (school && userId !== null) { setF({ staffId: "", positionTitle: "Омӯзгор", educationLevel: "Маълумоти олӣ", qualificationCategory: "Бе категория", weeklyHours: "18", monthlyBase: "", effectiveFrom: "2026-09-01", effectiveTo: "", academicYear: "2026-2027", sourceTitle: "", sourceReference: "", notes: "" }); setErr(""); void Promise.all([getTariffs(school, userId ?? undefined), getStaff(school, userId ?? undefined)]).then(([tariffRows, staffRows]) => { setRows(tariffRows); setStaff(staffRows.filter((item: any) => item.isActive)); }).catch((error) => setErr(error.message)); } }, [school]);
   const templateCells = useMemo(() => buildTariffTemplateCells(staff, rows, f.academicYear, new Date(`${f.effectiveFrom}T00:00:00`)), [staff, rows, f.academicYear, f.effectiveFrom]);
   const set = (key: string, value: string) => setF((current) => ({ ...current, [key]: value }));
   const save = async (event: React.FormEvent) => {

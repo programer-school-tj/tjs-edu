@@ -33,7 +33,7 @@ export default function PayrollPage() {
   const [f, setF] = useState({ staffId: "", tariffId: "", baseAmount: "", workRate: "1", weeklyHours: "0", workingDays: "0", classHeadAllowance: "0", notebookCheckingAllowance: "0", methodicalAssociationHeadAllowance: "0", otherAllowances: "0", incomeTaxDeduction: "0", partyDuesDeduction: "0", tradeUnionDuesDeduction: "0", newspaperDeduction: "0", otherDeductions: "0", notes: "" });
   useEffect(() => {
     if (userId === null) return;
-    const sync = () => { void syncFinanceMutationOutbox(userId, "payroll").then((result) => { const failed = result.permanentFailures[0]; if (failed) setErr(failed.lastError || "Сабти офлайн рад карда шуд."); else if (school) void getPayroll(school, month).then(setRows).catch(() => undefined); }).catch(() => undefined); };
+    const sync = () => { void syncFinanceMutationOutbox(userId, "payroll").then((result) => { const failed = result.permanentFailures[0]; if (failed) setErr(failed.lastError || "Сабти офлайн рад карда шуд."); else if (school) void getPayroll(school, month, userId ?? undefined).then(setRows).catch(() => undefined); }).catch(() => undefined); };
     sync();
     window.addEventListener("online", sync);
     return () => window.removeEventListener("online", sync);
@@ -50,14 +50,14 @@ export default function PayrollPage() {
   useEffect(() => {
     if (!school) return;
     setF({ staffId: "", tariffId: "", baseAmount: "", workRate: "1", weeklyHours: "0", workingDays: "0", classHeadAllowance: "0", notebookCheckingAllowance: "0", methodicalAssociationHeadAllowance: "0", otherAllowances: "0", incomeTaxDeduction: "0", partyDuesDeduction: "0", tradeUnionDuesDeduction: "0", newspaperDeduction: "0", otherDeductions: "0", notes: "" });
-    void Promise.all([getStaff(school), getTariffs(school)]).then(([staffRows, tariffRows]) => {
+    void Promise.all([getStaff(school), getTariffs(school, userId ?? undefined)]).then(([staffRows, tariffRows]) => {
       const activeStaff = staffRows.filter((item: any) => item.isActive);
       setStaff(activeStaff);
       setTariffs(tariffRows);
       if (activeStaff[0]) setF((value) => ({ ...value, staffId: activeStaff[0].id }));
     }).catch((error) => setErr(error.message));
   }, [school]);
-  useEffect(() => { if (school) void getPayroll(school, month).then(setRows).catch((error) => setErr(error.message)); }, [school, month]);
+  useEffect(() => { if (school) void getPayroll(school, month, userId ?? undefined).then(setRows).catch((error) => setErr(error.message)); }, [school, month]);
 
   const set = (key: string, value: string) => setF((current) => ({ ...current, [key]: value }));
   const selectedStaff = staff.find((item) => item.id === f.staffId);
@@ -127,7 +127,7 @@ export default function PayrollPage() {
       if (result.queued) { setErr("Сабти табели маош дар дастгоҳ нигоҳ дошта шуд. Пас аз барқарор шудани интернет худкор ҳамоҳанг мешавад."); }
       else {
         if (result.plan === "free" && result.operationCount >= 4) setQuotaNotice(result.operationCount >= 5 ? "limit" : "warning");
-        setRows(await getPayroll(school, month));
+        setRows(await getPayroll(school, month, userId ?? undefined));
       }
     } catch (error) {
       if (error instanceof Error && error.message.includes("Ҳадди 5 амалиёти ройгони")) setQuotaNotice("limit");

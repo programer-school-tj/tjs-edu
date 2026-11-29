@@ -76,7 +76,7 @@ export default function TimetablePage() {
   }, [school]);
 
   useEffect(() => {
-    if (school) void Promise.all([getTimetable(school, year, userId ?? undefined), getTeachingLoads(school, year), getStaffAvailability(school, year), getTimetableSettings(school, year)]).then(([entries, allocations, availability, settings]) => { setRows(entries); setLoads(allocations); setAvailabilitySlots(availability); setTimetableSettings(settings); }).catch((error) => setErr(error.message));
+    if (school) void Promise.all([getTimetable(school, year, userId ?? undefined), getTeachingLoads(school, year, userId ?? undefined), getStaffAvailability(school, year, userId ?? undefined), getTimetableSettings(school, year, userId ?? undefined)]).then(([entries, allocations, availability, settings]) => { setRows(entries); setLoads(allocations); setAvailabilitySlots(availability); setTimetableSettings(settings); }).catch((error) => setErr(error.message));
   }, [school, year]);
 
   const selectedTeacher = staff.find((item) => item.id === f.staffId);
@@ -107,7 +107,7 @@ export default function TimetablePage() {
     } catch (error) { setErr(error instanceof Error ? error.message : "Танзимот сабт нашуд."); }
     finally { setSettingsBusy(false); }
   };
-  const saveLoad = async (event: React.FormEvent) => { event.preventDefault(); setLoadBusy(true); setErr(""); try { await addTeachingLoad({ institutionId: school, ...loadForm, weeklyHours: Number(loadForm.weeklyHours), academicYear: year }); setLoads(await getTeachingLoads(school, year)); } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorLoad")); } finally { setLoadBusy(false); } };
+  const saveLoad = async (event: React.FormEvent) => { event.preventDefault(); setLoadBusy(true); setErr(""); try { await addTeachingLoad({ institutionId: school, ...loadForm, weeklyHours: Number(loadForm.weeklyHours), academicYear: year }); setLoads(await getTeachingLoads(school, year, userId ?? undefined)); } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorLoad")); } finally { setLoadBusy(false); } };
   const saveAvailability = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!availabilityStaffId) return;
@@ -130,7 +130,7 @@ export default function TimetablePage() {
       const next = [...current, { weekday, shiftNumber, lessonNumber }];
       await saveStaffAvailability({ institutionId: school, staffId: availabilityStaffId, academicYear: year,
         slots: next.map((slot) => ({ weekday: slot.weekday, shiftNumber: Number(slot.shiftNumber ?? 0), lessonNumber: slot.lessonNumber })) });
-      setAvailabilitySlots(await getStaffAvailability(school, year));
+      setAvailabilitySlots(await getStaffAvailability(school, year, userId ?? undefined));
     } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorAvailability")); }
     finally { setAvailabilityBusy(false); }
   };
@@ -140,7 +140,7 @@ export default function TimetablePage() {
       const next = availabilitySlots.filter((item) => item.staffId === slot.staffId && item.id !== slot.id && item.weekday <= timetableSettings.schoolDays && item.lessonNumber <= timetableSettings.maxLessonsPerDay);
       await saveStaffAvailability({ institutionId: school, staffId: slot.staffId, academicYear: year,
         slots: next.map((item) => ({ weekday: item.weekday, shiftNumber: Number(item.shiftNumber ?? 0), lessonNumber: item.lessonNumber })) });
-      setAvailabilitySlots(await getStaffAvailability(school, year));
+      setAvailabilitySlots(await getStaffAvailability(school, year, userId ?? undefined));
     } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorRemove")); }
     finally { setAvailabilityBusy(false); }
   };

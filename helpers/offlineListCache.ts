@@ -54,12 +54,12 @@ export async function loadWithOfflineCache<T>(userId: number | undefined, scope:
   if (!Number.isSafeInteger(userId) || !userId || userId <= 0) return loader();
   try {
     const value = await loader();
-    await write(userId, scope, value);
+    await write(userId, scope, value).catch(() => undefined);
     return value;
   } catch (error) {
     const networkFailure = error instanceof TypeError || (typeof navigator !== "undefined" && navigator.onLine === false);
     if (!networkFailure) throw error;
-    const cached = await read<T>(userId, scope);
+    const cached = await read<T>(userId, scope).catch(() => null);
     if (cached !== null) return cached;
     throw error;
   }

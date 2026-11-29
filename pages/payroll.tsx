@@ -41,7 +41,7 @@ export default function PayrollPage() {
 
 
   useEffect(() => {
-    void getInstitutions().then((items) => {
+    void getInstitutions(userId ?? undefined).then((items) => {
       const approved = items.filter((item: any) => item.status === "approved");
       setSchools(approved);
       if (approved[0]) setSchool(approved[0].id);
@@ -50,7 +50,7 @@ export default function PayrollPage() {
   useEffect(() => {
     if (!school) return;
     setF({ staffId: "", tariffId: "", baseAmount: "", workRate: "1", weeklyHours: "0", workingDays: "0", classHeadAllowance: "0", notebookCheckingAllowance: "0", methodicalAssociationHeadAllowance: "0", otherAllowances: "0", incomeTaxDeduction: "0", partyDuesDeduction: "0", tradeUnionDuesDeduction: "0", newspaperDeduction: "0", otherDeductions: "0", notes: "" });
-    void Promise.all([getStaff(school), getTariffs(school, userId ?? undefined)]).then(([staffRows, tariffRows]) => {
+    void Promise.all([getStaff(school, userId ?? undefined), getTariffs(school, userId ?? undefined)]).then(([staffRows, tariffRows]) => {
       const activeStaff = staffRows.filter((item: any) => item.isActive);
       setStaff(activeStaff);
       setTariffs(tariffRows);

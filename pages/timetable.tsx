@@ -4,18 +4,21 @@ import { useNavigate } from "react-router-dom";
 import { getInstitutions } from "../endpoints/institutions/create_POST.schema";
 import { getClasses } from "../helpers/educationClient";
 import { getStaff } from "../helpers/staffClient";
-import { getTimetable, addTimetable, getTeachingLoads, addTeachingLoad, generateTimetable, importTimetableRows, getStaffAvailability, saveStaffAvailability, getTimetableSettings, saveTimetableSettings, syncTimetableSettingsOutbox } from "../helpers/financeScheduleClient";
+import { getTimetable, addTimetable, getTeachingLoads, addTeachingLoad, generateTimetable, importTimetableRows, getStaffAvailability, saveStaffAvailability, getTimetableSettings, saveTimetableSettings, syncTimetableSettingsOutbox, syncFinanceMutationOutbox } from "../helpers/financeScheduleClient";
 import { PlanQuotaNotice } from "../components/PlanQuotaNotice";
 import { ExcelTemplateEditor } from "../components/ExcelTemplateEditor";
 import styles from "./timetable.module.css";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { useLanguage } from "../helpers/i18n";
+import { useAuth } from "../helpers/useAuth";
 
 type QuotaNotice = "warning" | "limit" | null;
 
 export default function TimetablePage() {
   const nav = useNavigate();
   const { t } = useLanguage();
+  const { authState } = useAuth();
+  const userId = authState.type === "authenticated" ? authState.user.id : null;
   const days = ["", t("common.monday"), t("common.tuesday"), t("common.wednesday"), t("common.thursday"), t("common.friday"), t("common.saturday")];
   const [schools, setSchools] = useState<any[]>([]);
   const [school, setSchool] = useState("");
@@ -46,23 +49,24 @@ export default function TimetablePage() {
   const [f, setF] = useState({ classId: "", staffId: "", subject: "", weekday: "1", lessonNumber: "1", room: "" });
 
   useEffect(() => {
-    const sync = () => { void syncTimetableSettingsOutbox().catch(() => undefined); };
+    const sync = () => { if (userId !== null) { void Promise.all([syncTimetableSettingsOutbox(userId), syncFinanceMutationOutbox(userId, "timetable")]).then((results) => { const failed = results[1].permanentFailures[0]; if (failed) setErr(failed.lastError || "Сабти офлайн рад карда шуд."); else if (school) void getTimetable(school, year, userId ?? undefined).then(setRows).catch(() => undefined); }).catch(() => undefined); } };
     sync();
     window.addEventListener("online", sync);
     return () => window.removeEventListener("online", sync);
-  }, []);
+  }, [userId, school, year]);
 
   useEffect(() => {
-    void getInstitutions().then((items) => {
+    if (userId === null) return;
+    void getInstitutions(userId).then((items) => {
       const approved = items.filter((item: any) => item.status === "approved");
       setSchools(approved);
       if (approved[0]) setSchool(approved[0].id);
     }).catch((error) => setErr(error.message));
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
-    if (!school) return;
-    void Promise.all([getClasses(school), getStaff(school)]).then(([classRows, staffRows]) => {
+    if (!school || userId === null) return;
+    void Promise.all([getClasses(school, userId ?? undefined), getStaff(school, userId ?? undefined)]).then(([classRows, staffRows]) => {
       setClasses(classRows);
       setGridClassId((current) => current || classRows[0]?.id || "");
       setStaff(staffRows.filter((item: any) => item.isActive));
@@ -70,11 +74,11 @@ export default function TimetablePage() {
       setF((value) => ({ ...value, classId: classRows[0]?.id || "", staffId: staffRows.find((item: any) => item.isActive)?.id || "" }));
       setLoadForm((value) => ({ ...value, classId: classRows[0]?.id || "", staffId: staffRows.find((item: any) => item.isActive)?.id || "" }));
     }).catch((error) => setErr(error.message));
-  }, [school]);
+  }, [school, userId]);
 
   useEffect(() => {
-    if (school) void Promise.all([getTimetable(school, year), getTeachingLoads(school, year), getStaffAvailability(school, year), getTimetableSettings(school, year)]).then(([entries, allocations, availability, settings]) => { setRows(entries); setLoads(allocations); setAvailabilitySlots(availability); setTimetableSettings(settings); }).catch((error) => setErr(error.message));
-  }, [school, year]);
+    if (school && userId !== null) void Promise.all([getTimetable(school, year, userId), getTeachingLoads(school, year, userId), getStaffAvailability(school, year, userId), getTimetableSettings(school, year, userId)]).then(([entries, allocations, availability, settings]) => { setRows(entries); setLoads(allocations); setAvailabilitySlots(availability); setTimetableSettings(settings); }).catch((error) => setErr(error.message));
+  }, [school, year, userId]);
 
   const selectedTeacher = staff.find((item) => item.id === f.staffId);
   const selectedGridClass = classes.find((item) => item.id === gridClassId);
@@ -96,14 +100,15 @@ export default function TimetablePage() {
   const saveSettings = async (event: React.FormEvent) => {
     event.preventDefault(); setSettingsBusy(true); setErr("");
     try {
-      const result = await saveTimetableSettings({ institutionId: school, academicYear: year, ...timetableSettings });
+      if (userId === null) throw new Error("Барои сабти танзимот ворид шудан лозим аст.");
+      const result = await saveTimetableSettings({ institutionId: school, academicYear: year, ...timetableSettings }, userId);
       window.alert(result.queued
         ? "Танзимот дар дастгоҳ нигоҳ дошта шуд. Пас аз барқарор шудани интернет худкор ҳамоҳанг мешавад."
         : "Танзимоти ҷадвали дарсӣ сабт шуд.");
     } catch (error) { setErr(error instanceof Error ? error.message : "Танзимот сабт нашуд."); }
     finally { setSettingsBusy(false); }
   };
-  const saveLoad = async (event: React.FormEvent) => { event.preventDefault(); setLoadBusy(true); setErr(""); try { await addTeachingLoad({ institutionId: school, ...loadForm, weeklyHours: Number(loadForm.weeklyHours), academicYear: year }); setLoads(await getTeachingLoads(school, year)); } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorLoad")); } finally { setLoadBusy(false); } };
+  const saveLoad = async (event: React.FormEvent) => { event.preventDefault(); setLoadBusy(true); setErr(""); try { await addTeachingLoad({ institutionId: school, ...loadForm, weeklyHours: Number(loadForm.weeklyHours), academicYear: year }); setLoads(await getTeachingLoads(school, year, userId ?? undefined)); } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorLoad")); } finally { setLoadBusy(false); } };
   const saveAvailability = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!availabilityStaffId) return;
@@ -126,7 +131,7 @@ export default function TimetablePage() {
       const next = [...current, { weekday, shiftNumber, lessonNumber }];
       await saveStaffAvailability({ institutionId: school, staffId: availabilityStaffId, academicYear: year,
         slots: next.map((slot) => ({ weekday: slot.weekday, shiftNumber: Number(slot.shiftNumber ?? 0), lessonNumber: slot.lessonNumber })) });
-      setAvailabilitySlots(await getStaffAvailability(school, year));
+      setAvailabilitySlots(await getStaffAvailability(school, year, userId ?? undefined));
     } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorAvailability")); }
     finally { setAvailabilityBusy(false); }
   };
@@ -136,11 +141,11 @@ export default function TimetablePage() {
       const next = availabilitySlots.filter((item) => item.staffId === slot.staffId && item.id !== slot.id && item.weekday <= timetableSettings.schoolDays && item.lessonNumber <= timetableSettings.maxLessonsPerDay);
       await saveStaffAvailability({ institutionId: school, staffId: slot.staffId, academicYear: year,
         slots: next.map((item) => ({ weekday: item.weekday, shiftNumber: Number(item.shiftNumber ?? 0), lessonNumber: item.lessonNumber })) });
-      setAvailabilitySlots(await getStaffAvailability(school, year));
+      setAvailabilitySlots(await getStaffAvailability(school, year, userId ?? undefined));
     } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorRemove")); }
     finally { setAvailabilityBusy(false); }
   };
-  const generate = async () => { setLoadBusy(true); setErr(""); try { const result = await generateTimetable({ institutionId: school, academicYear: year }); setRows(await getTimetable(school, year)); window.alert(t("timetable.generated").replace("{count}", String(result.created))); } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorGenerate")); } finally { setLoadBusy(false); } };
+  const generate = async () => { setLoadBusy(true); setErr(""); try { const result = await generateTimetable({ institutionId: school, academicYear: year }); setRows(await getTimetable(school, year, userId ?? undefined)); window.alert(t("timetable.generated").replace("{count}", String(result.created))); } catch (error) { setErr(error instanceof Error ? error.message : t("timetable.errorGenerate")); } finally { setLoadBusy(false); } };
 
   const downloadImportTemplate = async () => {
     const workbook = new ExcelJS.Workbook();
@@ -218,7 +223,7 @@ export default function TimetablePage() {
       }
       if (!rowsToImport.length) throw new Error("Дар файл ягон сатри пуршуда ёфт нашуд.");
       const result = await importTimetableRows({ institutionId: school, academicYear: year, rows: rowsToImport });
-      setRows(await getTimetable(school, year));
+      setRows(await getTimetable(school, year, userId ?? undefined));
       setImportStatus(t("timetable.importSuccess").replace("{count}", String(result.imported)));
     } catch (error) {
       setErr(error instanceof Error ? error.message : t("timetable.errorImport"));
@@ -233,9 +238,13 @@ export default function TimetablePage() {
     setBusy(true);
     setErr("");
     try {
-      const result = await addTimetable({ institutionId: school, ...f, weekday: Number(f.weekday), lessonNumber: Number(f.lessonNumber), academicYear: year });
-      if (result.plan === "free" && result.operationCount >= 4) setQuotaNotice(result.operationCount >= 5 ? "limit" : "warning");
-      setRows(await getTimetable(school, year));
+      if (userId === null) throw new Error("Ҳисоби корбар тасдиқ нашудааст.");
+      const result = await addTimetable({ institutionId: school, ...f, weekday: Number(f.weekday), lessonNumber: Number(f.lessonNumber), academicYear: year }, userId);
+      if (result.queued) { setErr("Сабти дарс дар дастгоҳ нигоҳ дошта шуд. Пас аз барқарор шудани интернет худкор ҳамоҳанг мешавад."); }
+      else {
+        if (result.plan === "free" && result.operationCount >= 4) setQuotaNotice(result.operationCount >= 5 ? "limit" : "warning");
+        setRows(await getTimetable(school, year, userId ?? undefined));
+      }
     } catch (error) {
       if (error instanceof Error && error.message.includes("Ҳадди 5 амалиёти ройгони")) setQuotaNotice("limit");
       setErr(error instanceof Error ? error.message : t("timetable.errorSaveLesson"));

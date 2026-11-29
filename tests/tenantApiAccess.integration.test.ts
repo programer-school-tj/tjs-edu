@@ -132,6 +132,8 @@ test("institution directors cannot read another institution data or create its s
         headers: {
           cookie: `tjs_edu_session=${token}`,
           "content-type": "application/json",
+          "X-Expected-User-ID": String(userId),
+          "Idempotency-Key": randomUUID(),
         },
         body: superjson.stringify(payload),
       }));
@@ -173,6 +175,95 @@ test("institution directors cannot read another institution data or create its s
       const pendingWrite = await postForeign(name, handle, pendingPayload);
       assert.equal(pendingWrite.status, 403, `pending institution must not accept ${name} writes before approval`);
     }
+
+    const { handle: createTariff } = await import("../endpoints/tariffs/create_POST");
+    const tariffKey = `tariff-idempotency-${suffix}`;
+    const tariffPayload = {
+      institutionId: institutionA!,
+      positionTitle: "Teacher",
+      monthlyBase: 1000,
+      effectiveFrom: "2026-09-01",
+      academicYear: "2026-2027",
+    };
+    const createTariffRequest = () => createTariff(new Request("http://localhost/_api/tariffs/create", {
+      method: "POST",
+      headers: {
+        cookie: `tjs_edu_session=${token}`,
+        "content-type": "application/json",
+        "X-Expected-User-ID": String(userId),
+        "Idempotency-Key": tariffKey,
+      },
+      body: superjson.stringify(tariffPayload),
+    }));
+    const existingTariffKeys = await sql`SELECT idempotency_key FROM api_idempotency_keys WHERE scope = 'tariffs.create' AND user_id = ${userId!} AND idempotency_key = ${tariffKey}`;
+    assert.equal(existingTariffKeys.length, 0, "tariff idempotency key must be new before the first request");
+    const firstTariffResponse = await createTariffRequest();
+    assert.equal(firstTariffResponse.status, 201, `first authorized tariff create should succeed: ${await firstTariffResponse.clone().text()}`);
+    const retryTariffResponse = await createTariffRequest();
+    assert.equal(retryTariffResponse.status, 201, "retry with the same idempotency key should replay success");
+    const firstTariff = superjson.parse<{ tariff: { id: string } }>(await firstTariffResponse.text());
+    const retriedTariff = superjson.parse<{ tariff?: { id: string } }>(await retryTariffResponse.text());
+    assert.ok(retriedTariff?.tariff, `retry response must include the original tariff: ${JSON.stringify(retriedTariff)}`);
+    assert.ok(firstTariff?.tariff, `first response must include the created tariff: ${JSON.stringify(firstTariff)}`);
+    assert.equal(retriedTariff.tariff.id, firstTariff.tariff.id, "retry must return the original tariff, not create another");
+    const changedPayloadResponse = await createTariff(new Request("http://localhost/_api/tariffs/create", {
+      method: "POST",
+      headers: {
+        cookie: `tjs_edu_session=${token}`,
+        "content-type": "application/json",
+        "X-Expected-User-ID": String(userId),
+        "Idempotency-Key": tariffKey,
+      },
+      body: superjson.stringify({ ...tariffPayload, monthlyBase: 1001 }),
+    }));
+    assert.equal(changedPayloadResponse.status, 409, "reusing an idempotency key with a changed payload must be rejected");
+
+    const switchedAccountResponse = await createTariff(new Request("http://localhost/_api/tariffs/create", {
+      method: "POST",
+      headers: {
+        cookie: `tjs_edu_session=${token}`,
+        "content-type": "application/json",
+        "X-Expected-User-ID": String(userId! + 10000),
+        "Idempotency-Key": `tariff-account-switch-${suffix}`,
+      },
+      body: superjson.stringify(tariffPayload),
+    }));
+    assert.equal(switchedAccountResponse.status, 409, "offline retry must not run after the authenticated account changes");
+
+    const [tariffCount] = await sql`SELECT count(*)::int AS total FROM institution_tariffs WHERE institution_id = ${institutionA!}`;
+    assert.equal(Number(tariffCount.total), 1, "idempotent retry must create exactly one tariff row");
+
+    const { handle: saveForm } = await import("../endpoints/forms/save_POST");
+    const formKey = `form-idempotency-${suffix}`;
+    const formPayload = {
+      institutionId: institutionA!,
+      documentType: "payroll",
+      academicYear: "2026-2027",
+      periodKey: "2026-11",
+      templateVersion: "test-v1",
+      cells: { A5: "Employee A", B5: "1000" },
+    };
+    const saveFormRequest = (payload = formPayload) => saveForm(new Request("http://localhost/_api/forms/save", {
+      method: "POST",
+      headers: {
+        cookie: `tjs_edu_session=${token}`,
+        "content-type": "application/json",
+        "X-Expected-User-ID": String(userId),
+        "Idempotency-Key": formKey,
+      },
+      body: superjson.stringify(payload),
+    }));
+    const firstFormResponse = await saveFormRequest();
+    assert.equal(firstFormResponse.status, 200, `first authorized form save should succeed: ${await firstFormResponse.clone().text()}`);
+    const retryFormResponse = await saveFormRequest();
+    assert.equal(retryFormResponse.status, 200, "form save retry with the same idempotency key should replay success");
+    const firstForm = superjson.parse<{ document: { id: string } }>(await firstFormResponse.text());
+    const retriedForm = superjson.parse<{ document: { id: string } }>(await retryFormResponse.text());
+    assert.equal(retriedForm.document.id, firstForm.document.id, "form retry must return the original document, not perform a second write");
+    const formIdempotencyKeys = await sql`SELECT idempotency_key FROM api_idempotency_keys WHERE scope = 'forms.save' AND user_id = ${userId!} AND idempotency_key = ${formKey}`;
+    assert.equal(formIdempotencyKeys.length, 1, "form retry must retain exactly one idempotency record");
+    const changedFormResponse = await saveFormRequest({ ...formPayload, cells: { A5: "Different employee" } });
+    assert.equal(changedFormResponse.status, 409, "reusing a form idempotency key with changed cells must be rejected");
 
     const { handle: createStaff } = await import("../endpoints/staff/create_POST");
 

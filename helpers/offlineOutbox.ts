@@ -138,6 +138,7 @@ export async function flushOutbox(
         status: "failed",
         attempts: entry.attempts + 1,
         lastError: error instanceof Error ? error.message : "Хатои номаълум",
+        retryable: error instanceof TypeError,
         updatedAt: Date.now(),
       });
       failed += 1;

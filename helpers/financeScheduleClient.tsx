@@ -101,7 +101,7 @@ export const saveFormDocument=async(x:FormDocumentInput,userId:number)=>{
   }
 }
 
-export const getTeachingLoads=async(institutionId:string,academicYear:string)=>(await call<{loads:any[]}>(`/_api/teaching-loads/list?institutionId=${encodeURIComponent(institutionId)}&academicYear=${encodeURIComponent(academicYear)}`)).loads||[];
+export const getTeachingLoads=async(institutionId:string,academicYear:string,userId?:number)=>loadWithOfflineCache(userId,`teaching-loads:${institutionId}:${academicYear}`,async()=>(await call<{loads:any[]}>(`/_api/teaching-loads/list?institutionId=${encodeURIComponent(institutionId)}&academicYear=${encodeURIComponent(academicYear)}`)).loads||[]);
 export const addTeachingLoad=(x:any)=>call<{load:any}>("/_api/teaching-loads/create",x);
 export const generateTimetable=(x:{institutionId:string;academicYear:string})=>call<{created:number;operationCount:number;plan:"free"|"pro"}>("/_api/timetable/generate",x);
 
@@ -116,7 +116,7 @@ export type TimetableSettings = {
   teacherDailyLimits: Record<string, number>;
   classDailyLimits: Record<string, number>;
 };
-export const getTimetableSettings=async(institutionId:string,academicYear:string)=>(await call<{settings:TimetableSettings}>(`/_api/timetable-settings/list?institutionId=${encodeURIComponent(institutionId)}&academicYear=${encodeURIComponent(academicYear)}`)).settings;
+export const getTimetableSettings=async(institutionId:string,academicYear:string,userId?:number)=>loadWithOfflineCache(userId,`timetable-settings:${institutionId}:${academicYear}`,async()=>(await call<{settings:TimetableSettings}>(`/_api/timetable-settings/list?institutionId=${encodeURIComponent(institutionId)}&academicYear=${encodeURIComponent(academicYear)}`)).settings);
 const timetableSettingsScope = (userId: number) => `timetable.settings.save:${userId}`;
 async function sendTimetableSettings(payload: {institutionId:string;academicYear:string}&TimetableSettings, userId:number) {
   const response = await fetch("/_api/timetable-settings/save", {
@@ -152,7 +152,7 @@ export const saveTimetableSettings=async(x:{institutionId:string;academicYear:st
   }
 };
 
-export const getStaffAvailability=async(institutionId:string,academicYear:string)=>(await call<{slots:any[]}>(`/_api/staff-availability/list?institutionId=${encodeURIComponent(institutionId)}&academicYear=${encodeURIComponent(academicYear)}`)).slots||[];
+export const getStaffAvailability=async(institutionId:string,academicYear:string,userId?:number)=>loadWithOfflineCache(userId,`staff-availability:${institutionId}:${academicYear}`,async()=>(await call<{slots:any[]}>(`/_api/staff-availability/list?institutionId=${encodeURIComponent(institutionId)}&academicYear=${encodeURIComponent(academicYear)}`)).slots||[]);
 export const saveStaffAvailability=(x:{institutionId:string;staffId:string;academicYear:string;slots:Array<{weekday:number;shiftNumber?:number;lessonNumber:number}>})=>call<{saved:number}>("/_api/staff-availability/save",x);
 
 export const previewPayroll = (x: any) => call<{ preview: any }>("/_api/payroll/preview", x);

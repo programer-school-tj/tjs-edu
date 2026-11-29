@@ -59,7 +59,7 @@ async function sendFormDocument(x:FormDocumentInput, operationId:string, userId:
     body:superjson.stringify(x),
   });
   const data = superjson.parse<any>(await response.text());
-  if (!response.ok) throw new Error(data.message || "Сабти бланка иҷро нашуд.");
+  if (!response.ok) { const message = data.message || "Сабти бланка иҷро нашуд."; if (response.status >= 500) throw new TypeError(message); throw new Error(message); }
   return data;
 }
 export const getFormDocument=async(institutionId:string,documentType:FormDocumentType,academicYear:string,periodKey="",userId:number)=>{
@@ -93,7 +93,7 @@ export const saveFormDocument=async(x:FormDocumentInput,userId:number)=>{
   } catch(error) {
     const networkFailure=error instanceof TypeError||(typeof navigator!=="undefined"&&navigator.onLine===false);
     if(!networkFailure) throw error;
-    const entry=await enqueueOutbox(formDocumentScope(userId),payload);
+    const entry=await enqueueOutbox(formDocumentScope(userId),payload,operationId);
     await syncFormDocumentOutbox(userId);
     const pending=await listOutbox(formDocumentScope(userId));
     return pending.some(item=>item.id===entry.id)?{saved:false as const,queued:true as const}:{saved:true as const};

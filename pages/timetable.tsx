@@ -56,15 +56,16 @@ export default function TimetablePage() {
   }, [userId, school, year]);
 
   useEffect(() => {
-    void getInstitutions(userId ?? undefined).then((items) => {
+    if (userId === null) return;
+    void getInstitutions(userId).then((items) => {
       const approved = items.filter((item: any) => item.status === "approved");
       setSchools(approved);
       if (approved[0]) setSchool(approved[0].id);
     }).catch((error) => setErr(error.message));
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
-    if (!school) return;
+    if (!school || userId === null) return;
     void Promise.all([getClasses(school, userId ?? undefined), getStaff(school, userId ?? undefined)]).then(([classRows, staffRows]) => {
       setClasses(classRows);
       setGridClassId((current) => current || classRows[0]?.id || "");
@@ -73,11 +74,11 @@ export default function TimetablePage() {
       setF((value) => ({ ...value, classId: classRows[0]?.id || "", staffId: staffRows.find((item: any) => item.isActive)?.id || "" }));
       setLoadForm((value) => ({ ...value, classId: classRows[0]?.id || "", staffId: staffRows.find((item: any) => item.isActive)?.id || "" }));
     }).catch((error) => setErr(error.message));
-  }, [school]);
+  }, [school, userId]);
 
   useEffect(() => {
-    if (school) void Promise.all([getTimetable(school, year, userId ?? undefined), getTeachingLoads(school, year, userId ?? undefined), getStaffAvailability(school, year, userId ?? undefined), getTimetableSettings(school, year, userId ?? undefined)]).then(([entries, allocations, availability, settings]) => { setRows(entries); setLoads(allocations); setAvailabilitySlots(availability); setTimetableSettings(settings); }).catch((error) => setErr(error.message));
-  }, [school, year]);
+    if (school && userId !== null) void Promise.all([getTimetable(school, year, userId), getTeachingLoads(school, year, userId), getStaffAvailability(school, year, userId), getTimetableSettings(school, year, userId)]).then(([entries, allocations, availability, settings]) => { setRows(entries); setLoads(allocations); setAvailabilitySlots(availability); setTimetableSettings(settings); }).catch((error) => setErr(error.message));
+  }, [school, year, userId]);
 
   const selectedTeacher = staff.find((item) => item.id === f.staffId);
   const selectedGridClass = classes.find((item) => item.id === gridClassId);

@@ -206,6 +206,30 @@ test("institution directors cannot read another institution data or create its s
     assert.ok(retriedTariff?.tariff, `retry response must include the original tariff: ${JSON.stringify(retriedTariff)}`);
     assert.ok(firstTariff?.tariff, `first response must include the created tariff: ${JSON.stringify(firstTariff)}`);
     assert.equal(retriedTariff.tariff.id, firstTariff.tariff.id, "retry must return the original tariff, not create another");
+    const changedPayloadResponse = await createTariff(new Request("http://localhost/_api/tariffs/create", {
+      method: "POST",
+      headers: {
+        cookie: `tjs_edu_session=${token}`,
+        "content-type": "application/json",
+        "X-Expected-User-ID": String(userId),
+        "Idempotency-Key": tariffKey,
+      },
+      body: superjson.stringify({ ...tariffPayload, monthlyBase: 1001 }),
+    }));
+    assert.equal(changedPayloadResponse.status, 409, "reusing an idempotency key with a changed payload must be rejected");
+
+    const switchedAccountResponse = await createTariff(new Request("http://localhost/_api/tariffs/create", {
+      method: "POST",
+      headers: {
+        cookie: `tjs_edu_session=${token}`,
+        "content-type": "application/json",
+        "X-Expected-User-ID": String(userId! + 10000),
+        "Idempotency-Key": `tariff-account-switch-${suffix}`,
+      },
+      body: superjson.stringify(tariffPayload),
+    }));
+    assert.equal(switchedAccountResponse.status, 409, "offline retry must not run after the authenticated account changes");
+
     const [tariffCount] = await sql`SELECT count(*)::int AS total FROM institution_tariffs WHERE institution_id = ${institutionA!}`;
     assert.equal(Number(tariffCount.total), 1, "idempotent retry must create exactly one tariff row");
 

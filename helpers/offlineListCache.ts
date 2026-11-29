@@ -57,7 +57,7 @@ export async function loadWithOfflineCache<T>(userId: number | undefined, scope:
     await write(userId, scope, value).catch(() => undefined);
     return value;
   } catch (error) {
-    const networkFailure = error instanceof TypeError || (typeof navigator !== "undefined" && navigator.onLine === false);
+    const networkFailure = error instanceof TypeError;
     if (!networkFailure) throw error;
     const cached = await read<T>(userId, scope).catch(() => null);
     if (cached !== null) return cached;

@@ -6,6 +6,7 @@ import { createFallbackFinanceTemplate } from "../helpers/fallbackFinanceTemplat
 const documentTypes = ["tariffing", "payroll", "timetable"] as const;
 
 const normalizeMerges = (merges: unknown[]): string[] => merges.map((merge: any) => typeof merge === "string" ? merge : `${merge.from}:${merge.to}`).sort();
+const normalizeAutoFilter = (filter: any): string | undefined => typeof filter === "string" ? filter : filter?.from && filter?.to ? `${filter.from}:${filter.to}` : undefined;
 
 test("fallback finance workbooks retain their structure and formatting after XLSX round-trip", async () => {
   for (const type of documentTypes) {
@@ -26,7 +27,7 @@ test("fallback finance workbooks retain their structure and formatting after XLS
       paperSize: originalSheet.pageSetup.paperSize,
       fitToWidth: originalSheet.pageSetup.fitToWidth,
       frozenRows: originalSheet.views[0]?.state === "frozen" ? originalSheet.views[0].ySplit : 0,
-      autoFilter: originalSheet.autoFilter,
+      autoFilter: normalizeAutoFilter(originalSheet.autoFilter),
     };
 
     const buffer = await original.xlsx.writeBuffer();
@@ -47,7 +48,7 @@ test("fallback finance workbooks retain their structure and formatting after XLS
     assert.equal(sheet.pageSetup.paperSize, originalSnapshot.paperSize, type);
     assert.equal(sheet.pageSetup.fitToWidth, originalSnapshot.fitToWidth, type);
     assert.equal(sheet.views[0]?.state === "frozen" ? sheet.views[0].ySplit : 0, originalSnapshot.frozenRows, type);
-    assert.deepEqual(sheet.autoFilter, originalSnapshot.autoFilter, type);
+    assert.equal(normalizeAutoFilter(sheet.autoFilter), originalSnapshot.autoFilter, type);
   }
 });
 

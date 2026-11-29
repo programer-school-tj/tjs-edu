@@ -1,5 +1,6 @@
 import { z } from "zod";
 import superjson from "superjson";
+import { loadWithOfflineCache } from "../../helpers/offlineListCache";
 
 export const schema = z.object({
   name: z.string().trim().min(3).max(180),
@@ -17,9 +18,11 @@ export async function postInstitution(input: InstitutionInput) {
   return data.institution;
 }
 
-export async function getInstitutions() {
-  const result = await fetch("/_api/institutions/list", { credentials: "include" });
-  const data = superjson.parse<{ institutions?: Array<any>; message?: string }>(await result.text());
-  if (!result.ok) throw new Error(data.message || "Гирифтани рӯйхати муассисаҳо имкон нашуд.");
-  return data.institutions ?? [];
+export async function getInstitutions(userId?: number) {
+  return loadWithOfflineCache(userId, "institutions", async () => {
+    const result = await fetch("/_api/institutions/list", { credentials: "include" });
+    const data = superjson.parse<{ institutions?: Array<any>; message?: string }>(await result.text());
+    if (!result.ok) throw new Error(data.message || "Гирифтани рӯйхати муассисаҳо имкон нашуд.");
+    return data.institutions ?? [];
+  });
 }

@@ -5,6 +5,8 @@ import { createFallbackFinanceTemplate } from "../helpers/fallbackFinanceTemplat
 
 const documentTypes = ["tariffing", "payroll", "timetable"] as const;
 
+const normalizeMerges = (merges: unknown[]): string[] => merges.map((merge: any) => typeof merge === "string" ? merge : `${merge.from}:${merge.to}`).sort();
+
 test("fallback finance workbooks retain their structure and formatting after XLSX round-trip", async () => {
   for (const type of documentTypes) {
     const original = createFallbackFinanceTemplate(type, "2026-2027", "2026-11");
@@ -13,7 +15,7 @@ test("fallback finance workbooks retain their structure and formatting after XLS
 
     const originalSnapshot = {
       sheetNames: original.worksheets.map((sheet) => sheet.name),
-      merges: [...((originalSheet as any).model.merges as string[])].sort(),
+      merges: normalizeMerges((originalSheet as any).model.merges as unknown[]),
       columnWidths: Array.from({ length: originalSheet.columnCount }, (_, index) => originalSheet.getColumn(index + 1).width),
       rowHeights: [1, 2, 4, 5, 142].map((row) => originalSheet.getRow(row).height),
       titleFont: originalSheet.getCell(type === "payroll" ? "B1" : "A1").font,
@@ -34,7 +36,7 @@ test("fallback finance workbooks retain their structure and formatting after XLS
     assert.ok(sheet);
 
     assert.deepEqual(reopened.worksheets.map((item) => item.name), originalSnapshot.sheetNames, type);
-    assert.deepEqual([...((sheet as any).model.merges as string[])].sort(), originalSnapshot.merges, type);
+    assert.deepEqual(normalizeMerges((sheet as any).model.merges as unknown[]), originalSnapshot.merges, type);
     assert.deepEqual(Array.from({ length: sheet.columnCount }, (_, index) => sheet.getColumn(index + 1).width), originalSnapshot.columnWidths, type);
     assert.deepEqual([1, 2, 4, 5, 142].map((row) => sheet.getRow(row).height), originalSnapshot.rowHeights, type);
     assert.deepEqual(sheet.getCell(type === "payroll" ? "B1" : "A1").font, originalSnapshot.titleFont, type);
@@ -56,6 +58,7 @@ test("ExcelJS XLSX round-trip preserves representative editable workbook feature
   sheet.getColumn(2).hidden = true;
   sheet.getRow(3).height = 31;
   sheet.getRow(4).hidden = true;
+  sheet.getCell("A4").value = "Hidden row content";
   sheet.mergeCells("A1:B1");
   sheet.getCell("A1").value = "Санҷиши нигоҳдории бланк";
   sheet.getCell("A1").font = { name: "Arial", size: 14, bold: true, color: { argb: "FF17365D" } };

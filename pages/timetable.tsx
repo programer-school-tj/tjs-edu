@@ -56,7 +56,7 @@ export default function TimetablePage() {
   }, [userId, school, year]);
 
   useEffect(() => {
-    void getInstitutions().then((items) => {
+    void getInstitutions(userId ?? undefined).then((items) => {
       const approved = items.filter((item: any) => item.status === "approved");
       setSchools(approved);
       if (approved[0]) setSchool(approved[0].id);
@@ -65,7 +65,7 @@ export default function TimetablePage() {
 
   useEffect(() => {
     if (!school) return;
-    void Promise.all([getClasses(school), getStaff(school)]).then(([classRows, staffRows]) => {
+    void Promise.all([getClasses(school, userId ?? undefined), getStaff(school, userId ?? undefined)]).then(([classRows, staffRows]) => {
       setClasses(classRows);
       setGridClassId((current) => current || classRows[0]?.id || "");
       setStaff(staffRows.filter((item: any) => item.isActive));

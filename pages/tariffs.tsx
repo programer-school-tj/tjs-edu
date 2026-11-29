@@ -30,7 +30,7 @@ export default function TariffsPage() {
   const [adjustmentBusy, setAdjustmentBusy] = useState(false);
   useEffect(() => {
     if (userId === null) return;
-    const sync = () => { void syncFinanceMutationOutbox(userId, "tariffs").then((result) => { const failed = result.permanentFailures[0]; if (failed) setErr(failed.lastError || "Сабти офлайн рад карда шуд."); else if (school) void getTariffs(school).then(setRows).catch(() => undefined); }).catch(() => undefined); };
+    const sync = () => { void syncFinanceMutationOutbox(userId, "tariffs").then((result) => { const failed = result.permanentFailures[0]; if (failed) setErr(failed.lastError || "Сабти офлайн рад карда шуд."); else if (school) void getTariffs(school, userId ?? undefined).then(setRows).catch(() => undefined); }).catch(() => undefined); };
     sync();
     window.addEventListener("online", sync);
     return () => window.removeEventListener("online", sync);
@@ -44,7 +44,7 @@ export default function TariffsPage() {
       if (approved[0]) setSchool(approved[0].id);
     }).catch((error) => setErr(error.message));
   }, []);
-  useEffect(() => { if (school) { setF({ staffId: "", positionTitle: "Омӯзгор", educationLevel: "Маълумоти олӣ", qualificationCategory: "Бе категория", weeklyHours: "18", monthlyBase: "", effectiveFrom: "2026-09-01", effectiveTo: "", academicYear: "2026-2027", sourceTitle: "", sourceReference: "", notes: "" }); setErr(""); void Promise.all([getTariffs(school), getStaff(school)]).then(([tariffRows, staffRows]) => { setRows(tariffRows); setStaff(staffRows.filter((item: any) => item.isActive)); }).catch((error) => setErr(error.message)); } }, [school]);
+  useEffect(() => { if (school) { setF({ staffId: "", positionTitle: "Омӯзгор", educationLevel: "Маълумоти олӣ", qualificationCategory: "Бе категория", weeklyHours: "18", monthlyBase: "", effectiveFrom: "2026-09-01", effectiveTo: "", academicYear: "2026-2027", sourceTitle: "", sourceReference: "", notes: "" }); setErr(""); void Promise.all([getTariffs(school, userId ?? undefined), getStaff(school)]).then(([tariffRows, staffRows]) => { setRows(tariffRows); setStaff(staffRows.filter((item: any) => item.isActive)); }).catch((error) => setErr(error.message)); } }, [school]);
   const templateCells = useMemo(() => buildTariffTemplateCells(staff, rows, f.academicYear, new Date(`${f.effectiveFrom}T00:00:00`)), [staff, rows, f.academicYear, f.effectiveFrom]);
   const set = (key: string, value: string) => setF((current) => ({ ...current, [key]: value }));
   const save = async (event: React.FormEvent) => {
@@ -55,7 +55,7 @@ export default function TariffsPage() {
       if (result.queued) { setErr("Маълумоти тарификатсия дар дастгоҳ нигоҳ дошта шуд. Пас аз барқарор шудани интернет худкор ҳамоҳанг мешавад."); }
       else {
         if (result.plan === "free" && result.operationCount >= 4) setQuotaNotice(result.operationCount >= 5 ? "limit" : "warning");
-        setRows(await getTariffs(school));
+        setRows(await getTariffs(school, userId ?? undefined));
       }
     } catch (error) {
       if (error instanceof Error && error.message.includes("Ҳадди 5 амалиёти ройгони")) setQuotaNotice("limit");
@@ -86,7 +86,7 @@ export default function TariffsPage() {
         notes: adjustment.notes.trim() || undefined,
       });
       if (result.plan === "free" && result.operationCount >= 4) setQuotaNotice(result.operationCount >= 5 ? "limit" : "warning");
-      setRows(await getTariffs(school));
+      setRows(await getTariffs(school, userId ?? undefined));
       setAdjustment({ percent: "", effectiveFrom: "", positionTitle: "", sourceTitle: "", sourceReference: "", notes: "" });
       setErr("");
       window.alert(`Тағйирот сабт шуд. ${result.changedCount} тариф аз санаи ${adjustment.effectiveFrom} нав карда шуд.`);

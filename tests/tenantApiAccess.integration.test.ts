@@ -233,6 +233,38 @@ test("institution directors cannot read another institution data or create its s
     const [tariffCount] = await sql`SELECT count(*)::int AS total FROM institution_tariffs WHERE institution_id = ${institutionA!}`;
     assert.equal(Number(tariffCount.total), 1, "idempotent retry must create exactly one tariff row");
 
+    const { handle: saveForm } = await import("../endpoints/forms/save_POST");
+    const formKey = `form-idempotency-${suffix}`;
+    const formPayload = {
+      institutionId: institutionA!,
+      documentType: "payroll",
+      academicYear: "2026-2027",
+      periodKey: "2026-11",
+      templateVersion: "test-v1",
+      cells: { A5: "Employee A", B5: "1000" },
+    };
+    const saveFormRequest = (payload = formPayload) => saveForm(new Request("http://localhost/_api/forms/save", {
+      method: "POST",
+      headers: {
+        cookie: `tjs_edu_session=${token}`,
+        "content-type": "application/json",
+        "X-Expected-User-ID": String(userId),
+        "Idempotency-Key": formKey,
+      },
+      body: superjson.stringify(payload),
+    }));
+    const firstFormResponse = await saveFormRequest();
+    assert.equal(firstFormResponse.status, 200, `first authorized form save should succeed: ${await firstFormResponse.clone().text()}`);
+    const retryFormResponse = await saveFormRequest();
+    assert.equal(retryFormResponse.status, 200, "form save retry with the same idempotency key should replay success");
+    const firstForm = superjson.parse<{ document: { id: string } }>(await firstFormResponse.text());
+    const retriedForm = superjson.parse<{ document: { id: string } }>(await retryFormResponse.text());
+    assert.equal(retriedForm.document.id, firstForm.document.id, "form retry must return the original document, not perform a second write");
+    const formIdempotencyKeys = await sql`SELECT idempotency_key FROM api_idempotency_keys WHERE scope = 'forms.save' AND user_id = ${userId!} AND idempotency_key = ${formKey}`;
+    assert.equal(formIdempotencyKeys.length, 1, "form retry must retain exactly one idempotency record");
+    const changedFormResponse = await saveFormRequest({ ...formPayload, cells: { A5: "Different employee" } });
+    assert.equal(changedFormResponse.status, 409, "reusing a form idempotency key with changed cells must be rejected");
+
     const { handle: createStaff } = await import("../endpoints/staff/create_POST");
 
     const createResponse = await createStaff(new Request("http://localhost/_api/staff/create", {

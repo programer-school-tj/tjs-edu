@@ -371,7 +371,7 @@ export function ExcelTemplateEditor(props: Props) {
       await check.xlsx.load(buffer);
       const sheet = check.getWorksheet(props.worksheetName);
       if (!sheet) throw new Error("Дар файли интихобшуда варақи «" + props.worksheetName + "» ёфт нашуд.");
-      await saveStoredTemplate(props.documentType, buffer);
+      await saveStoredTemplate(props.documentType, props.institutionId, userId, buffer);
       setNotice("Бланки аслӣ насб шуд. Он дар ҳамин дастгоҳ нигоҳ дошта мешавад.");
       await load();
     } catch (e) {

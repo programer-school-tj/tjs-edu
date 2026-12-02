@@ -37,11 +37,11 @@ function openTemplateDb(): Promise<IDBDatabase> {
     request.onerror = () => reject(request.error || new Error("Анбори бланкҳо кушода нашуд."));
   });
 }
-function templateStorageKey(type: DocumentType, institutionId: string | number, userId: string) {
+function templateStorageKey(type: DocumentType, institutionId: string | number, userId: string | number) {
   return [userId, String(institutionId), type].join("|");
 }
 
-async function getStoredTemplate(type: DocumentType, institutionId: string | number, userId: string): Promise<ArrayBuffer | null> {
+async function getStoredTemplate(type: DocumentType, institutionId: string | number, userId: string | number): Promise<ArrayBuffer | null> {
   const db = await openTemplateDb();
   return new Promise((resolve, reject) => {
     const request = db.transaction("templates", "readonly").objectStore("templates").get(templateStorageKey(type, institutionId, userId));
@@ -49,7 +49,7 @@ async function getStoredTemplate(type: DocumentType, institutionId: string | num
     request.onerror = () => { db.close(); reject(request.error); };
   });
 }
-async function saveStoredTemplate(type: DocumentType, institutionId: string | number, userId: string, data: ArrayBuffer): Promise<void> {
+async function saveStoredTemplate(type: DocumentType, institutionId: string | number, userId: string | number, data: ArrayBuffer): Promise<void> {
   const db = await openTemplateDb();
   return new Promise((resolve, reject) => {
     const request = db.transaction("templates", "readwrite").objectStore("templates").put(data, templateStorageKey(type, institutionId, userId));

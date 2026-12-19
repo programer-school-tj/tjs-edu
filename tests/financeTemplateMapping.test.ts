@@ -130,3 +130,35 @@ test("timetable template validation accepts the 27-column print area in a wider 
   } as any);
   assert.equal(sheet.name, "Лист3");
 });
+
+test("template validation rejects a larger payroll workbook used as a tariff template", () => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.addWorksheet("Лист1").getCell("AD152").value = "test";
+  assert.throws(
+    () => validateTemplateSheet(workbook, {
+      documentType: "tariffing", worksheetName: "Лист1", maxRows: 143, maxColumns: 26,
+    }),
+    /андозаи аслии 143×26/,
+  );
+});
+
+test("template validation accepts the exact original payroll dimensions", () => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.addWorksheet("Лист1").getCell("AD152").value = "test";
+  const sheet = validateTemplateSheet(workbook, {
+    documentType: "payroll", worksheetName: "Лист1", maxRows: 152, maxColumns: 30,
+  });
+  assert.equal(sheet.rowCount, 152);
+  assert.equal(sheet.columnCount, 30);
+});
+
+test("template validation requires the timetable's full technical width, not only its print width", () => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.addWorksheet("Лист3").getCell("AA81").value = "test";
+  assert.throws(
+    () => validateTemplateSheet(workbook, {
+      documentType: "timetable", worksheetName: "Лист3", maxRows: 81, maxColumns: 27,
+    }),
+    /андозаи аслии 81×91/,
+  );
+});

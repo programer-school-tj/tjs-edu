@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
-import { validateTemplateSheet } from "../components/ExcelTemplateEditor";
+import { validateTemplateSheet } from "../helpers/excelTemplateValidation";
 import {
   buildPayrollTemplateCells,
   buildTariffTemplateCells,

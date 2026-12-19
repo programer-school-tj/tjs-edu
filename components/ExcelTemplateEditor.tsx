@@ -37,18 +37,22 @@ function openTemplateDb(): Promise<IDBDatabase> {
     request.onerror = () => reject(request.error || new Error("Анбори бланкҳо кушода нашуд."));
   });
 }
-async function getStoredTemplate(type: DocumentType): Promise<ArrayBuffer | null> {
+function templateStorageKey(type: DocumentType, institutionId: string | number, userId: string | number) {
+  return [userId, String(institutionId), type].join("|");
+}
+
+async function getStoredTemplate(type: DocumentType, institutionId: string | number, userId: string | number): Promise<ArrayBuffer | null> {
   const db = await openTemplateDb();
   return new Promise((resolve, reject) => {
-    const request = db.transaction("templates", "readonly").objectStore("templates").get(type);
+    const request = db.transaction("templates", "readonly").objectStore("templates").get(templateStorageKey(type, institutionId, userId));
     request.onsuccess = () => { db.close(); resolve(request.result instanceof ArrayBuffer ? request.result : null); };
     request.onerror = () => { db.close(); reject(request.error); };
   });
 }
-async function saveStoredTemplate(type: DocumentType, data: ArrayBuffer): Promise<void> {
+async function saveStoredTemplate(type: DocumentType, institutionId: string | number, userId: string | number, data: ArrayBuffer): Promise<void> {
   const db = await openTemplateDb();
   return new Promise((resolve, reject) => {
-    const request = db.transaction("templates", "readwrite").objectStore("templates").put(data, type);
+    const request = db.transaction("templates", "readwrite").objectStore("templates").put(data, templateStorageKey(type, institutionId, userId));
     request.onsuccess = () => { db.close(); resolve(); };
     request.onerror = () => { db.close(); reject(request.error || new Error("Бланк нигоҳ дошта нашуд.")); };
   });
@@ -213,7 +217,7 @@ export function ExcelTemplateEditor(props: Props) {
       let usedFallbackTemplate = false;
       let usedInstalledTemplate = false;
       let installedTemplate: ArrayBuffer | null = null;
-      try { installedTemplate = await getStoredTemplate(props.documentType); } catch { /* Continue with the hosted template if local storage is unavailable. */ }
+      try { installedTemplate = await getStoredTemplate(props.documentType, props.institutionId, userId); } catch { /* Continue with the hosted template if local storage is unavailable. */ }
       try {
         if (installedTemplate) {
           await workbook.xlsx.load(installedTemplate);
@@ -225,7 +229,7 @@ export function ExcelTemplateEditor(props: Props) {
           await workbook.xlsx.load(buffer);
           // Keep the first successfully downloaded original workbook on this device
           // so the same form can reopen without a network connection later.
-          try { await saveStoredTemplate(props.documentType, buffer); } catch { /* IndexedDB may be unavailable; continue online. */ }
+          try { await saveStoredTemplate(props.documentType, props.institutionId, userId, buffer); } catch { /* IndexedDB may be unavailable; continue online. */ }
         }
       } catch {
         // The old template URLs belong to the Floot-hosted environment. Keep
@@ -358,6 +362,7 @@ export function ExcelTemplateEditor(props: Props) {
   const installTemplate = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (userId === null) { setError("Барои насби бланк аввал ворид шавед."); event.target.value = ""; return; }
     setBusy(true); setError(""); setNotice("");
     try {
       if (!file.name.toLocaleLowerCase().endsWith(".xlsx")) throw new Error("Фақат файли .xlsx интихоб кунед.");
@@ -366,7 +371,7 @@ export function ExcelTemplateEditor(props: Props) {
       await check.xlsx.load(buffer);
       const sheet = check.getWorksheet(props.worksheetName);
       if (!sheet) throw new Error("Дар файли интихобшуда варақи «" + props.worksheetName + "» ёфт нашуд.");
-      await saveStoredTemplate(props.documentType, buffer);
+      await saveStoredTemplate(props.documentType, props.institutionId, userId, buffer);
       setNotice("Бланки аслӣ насб шуд. Он дар ҳамин дастгоҳ нигоҳ дошта мешавад.");
       await load();
     } catch (e) {

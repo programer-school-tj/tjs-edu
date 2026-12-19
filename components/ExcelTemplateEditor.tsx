@@ -5,6 +5,7 @@ import { evaluateFinanceFormula } from "../helpers/financeFormula";
 import { getFormDocument, saveFormDocument, syncFormDocumentOutbox } from "../helpers/financeScheduleClient";
 import styles from "./ExcelTemplateEditor.module.css";
 import { useAuth } from "../helpers/useAuth";
+import { validateTemplateSheet } from "../helpers/excelTemplateValidation";
 
 type DocumentType = "tariffing" | "payroll" | "timetable";
 type Props = {
@@ -25,6 +26,8 @@ type Props = {
   printScale?: number;
 };
 type MergeInfo = { startRow: number; endRow: number; startCol: number; endCol: number };
+
+
 
 const TEMPLATE_DB_NAME = "tjs-edu-template-library";
 function openTemplateDb(): Promise<IDBDatabase> {
@@ -237,8 +240,7 @@ export function ExcelTemplateEditor(props: Props) {
         workbook = createFallbackFinanceTemplate(props.documentType, props.academicYear, periodKey);
         usedFallbackTemplate = true;
       }
-      const worksheet = workbook.getWorksheet(props.worksheetName) || workbook.worksheets[0];
-      if (!worksheet) throw new Error("Варақи Excel ёфт нашуд.");
+      const worksheet = validateTemplateSheet(workbook, props);
       if (props.documentType === "payroll" && /^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(periodKey)) {
         const [year, month] = periodKey.split("-");
         const monthNames = ["ЯНВАР", "ФЕВРАЛ", "МАРТ", "АПРЕЛ", "МАЙ", "ИЮН", "ИЮЛ", "АВГУСТ", "СЕНТЯБР", "ОКТЯБР", "НОЯБР", "ДЕКАБР"];
@@ -369,8 +371,7 @@ export function ExcelTemplateEditor(props: Props) {
       const buffer = await file.arrayBuffer();
       const check = new ExcelJS.Workbook();
       await check.xlsx.load(buffer);
-      const sheet = check.getWorksheet(props.worksheetName);
-      if (!sheet) throw new Error("Дар файли интихобшуда варақи «" + props.worksheetName + "» ёфт нашуд.");
+      validateTemplateSheet(check, props);
       await saveStoredTemplate(props.documentType, props.institutionId, userId, buffer);
       setNotice("Бланки аслӣ насб шуд. Он дар ҳамин дастгоҳ нигоҳ дошта мешавад.");
       await load();

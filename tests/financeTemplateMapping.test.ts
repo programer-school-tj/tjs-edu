@@ -96,3 +96,28 @@ test("template mapping is capped at the 69 employee rows", () => {
   assert.equal(cells.A141, "69");
   assert.equal(cells.A143, undefined);
 });
+
+test("payroll template prefers the saved monthly payroll snapshot over a later tariff", () => {
+  const cells = buildPayrollTemplateCells(
+    staff,
+    [tariff({ monthlyBase: 3200, qualificationCategory: "Категорияи олӣ" })],
+    [{
+      staffId: "staff-1",
+      baseAmount: 2500,
+      grossAmount: 2875,
+      workingDays: 21,
+      notebookCheckingAllowance: 75,
+      classHeadAllowance: 300,
+      methodicalAssociationHeadAllowance: 0,
+    }],
+    "2026-2027",
+    "2026-10",
+  );
+
+  assert.equal(cells.G5, "2500");
+  assert.equal(cells.V5, "2875");
+  assert.equal(cells.W5, "21");
+  assert.equal(cells.Q5, "75");
+  assert.equal(cells.R5, "300");
+  assert.equal(cells.E5, "Категорияи олӣ");
+});

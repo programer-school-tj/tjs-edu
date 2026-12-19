@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import ExcelJS from "exceljs";
+import { validateTemplateSheet } from "../components/ExcelTemplateEditor";
 import {
   buildPayrollTemplateCells,
   buildTariffTemplateCells,
@@ -95,4 +97,36 @@ test("template mapping is capped at the 69 employee rows", () => {
 
   assert.equal(cells.A141, "69");
   assert.equal(cells.A143, undefined);
+});
+
+
+test("template validation rejects a workbook with the wrong worksheet", () => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.addWorksheet("Лист1").getCell("Z143").value = "test";
+  assert.throws(
+    () => validateTemplateSheet(workbook, {
+      documentType: "payroll", worksheetName: "Лист2", maxRows: 152, maxColumns: 30,
+    } as any),
+    /бояд варақи/,
+  );
+});
+
+test("template validation rejects undersized workbooks", () => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.addWorksheet("Лист1").getCell("Z143").value = "test";
+  assert.throws(
+    () => validateTemplateSheet(workbook, {
+      documentType: "payroll", worksheetName: "Лист1", maxRows: 152, maxColumns: 30,
+    } as any),
+    /Андозаи бланк нодуруст/,
+  );
+});
+
+test("timetable template validation accepts the 27-column print area in a wider worksheet", () => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.addWorksheet("Лист3").getCell("CM81").value = "test";
+  const sheet = validateTemplateSheet(workbook, {
+    documentType: "timetable", worksheetName: "Лист3", maxRows: 81, maxColumns: 27,
+  } as any);
+  assert.equal(sheet.name, "Лист3");
 });

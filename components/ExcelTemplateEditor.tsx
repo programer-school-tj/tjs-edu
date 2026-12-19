@@ -5,6 +5,7 @@ import { evaluateFinanceFormula } from "../helpers/financeFormula";
 import { getFormDocument, saveFormDocument, syncFormDocumentOutbox } from "../helpers/financeScheduleClient";
 import styles from "./ExcelTemplateEditor.module.css";
 import { useAuth } from "../helpers/useAuth";
+import { validateTemplateSheet } from "../helpers/excelTemplateValidation";
 
 type DocumentType = "tariffing" | "payroll" | "timetable";
 type Props = {
@@ -26,21 +27,7 @@ type Props = {
 };
 type MergeInfo = { startRow: number; endRow: number; startCol: number; endCol: number };
 
-export function validateTemplateSheet(workbook: ExcelJS.Workbook, props: Props): ExcelJS.Worksheet {
-  const worksheet = workbook.getWorksheet(props.worksheetName);
-  if (!worksheet) {
-    throw new Error(`Бланки ${props.documentType} бояд варақи «${props.worksheetName}»-ро дошта бошад.`);
-  }
-  const actualRows = worksheet.rowCount;
-  const actualColumns = worksheet.columnCount;
-  if (actualRows < props.maxRows || actualColumns < props.maxColumns) {
-    throw new Error(
-      `Андозаи бланк нодуруст аст: ${actualRows}×${actualColumns}; ` +
-      `барои ${props.documentType} ҳадди ақал ${props.maxRows}×${props.maxColumns} лозим аст.`
-    );
-  }
-  return worksheet;
-}
+
 
 const TEMPLATE_DB_NAME = "tjs-edu-template-library";
 function openTemplateDb(): Promise<IDBDatabase> {

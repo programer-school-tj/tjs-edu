@@ -26,7 +26,7 @@ type Props = {
 };
 type MergeInfo = { startRow: number; endRow: number; startCol: number; endCol: number };
 
-function validateTemplateSheet(workbook: ExcelJS.Workbook, props: Props): ExcelJS.Worksheet {
+export function validateTemplateSheet(workbook: ExcelJS.Workbook, props: Props): ExcelJS.Worksheet {
   const worksheet = workbook.getWorksheet(props.worksheetName);
   if (!worksheet) {
     throw new Error(`Бланки ${props.documentType} бояд варақи «${props.worksheetName}»-ро дошта бошад.`);
